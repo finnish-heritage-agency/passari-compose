@@ -1,0 +1,10 @@
+Port 22
+HostKey /etc/ssh/ssh_host_rsa_key
+HostKey /etc/ssh/ssh_host_ed25519_key
+PasswordAuthentication no
+PubkeyAuthentication yes
+AuthorizedKeysFile /pub/id_rsa.pub
+AllowUsers pas
+ChrootDirectory /home/pas
+ForceCommand internal-sftp
+Subsystem sftp internal-sftp

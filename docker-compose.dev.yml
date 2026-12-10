@@ -9,14 +9,27 @@ services:
         condition: service_started
       db:
         condition: service_healthy
+      museumplus-mock:
+        condition: service_healthy
+      pas-mock:
+        condition: service_started
     volumes:
       - .:/app
       - passari_data:/data
+      - pas_mock_priv:/pas-keys:ro
     ports:
       - "127.0.0.1:${WEB_PORT:-5001}:5000"
     environment:
       DATABASE_URL: postgresql://passari:passari@db/passari
       REDIS_URL: redis://redis:6379/0
+      PASSARI_PAS_SFTP_HOST: pas-mock
+      PASSARI_PAS_SFTP_USERNAME: pas
+      PASSARI_PAS_SFTP_PRIVATE_KEY: /pas-keys/id_rsa
+      PASSARI_PAS_SFTP_HOME_PATH: /
+      # Local mock MuseumPlus by default; set these in .env to use a real one
+      PASSARI_MUSEUMPLUS_API_URL: ${PASSARI_MUSEUMPLUS_API_URL:-http://museumplus-mock:8080/ria-ws/application}
+      PASSARI_MUSEUMPLUS_USERNAME: ${PASSARI_MUSEUMPLUS_USERNAME:-mock}
+      PASSARI_MUSEUMPLUS_PASSWORD: ${PASSARI_MUSEUMPLUS_PASSWORD:-mock}
     env_file:
       - .env.defaults
       - .env
@@ -29,15 +42,62 @@ services:
     command: rq worker -u redis://redis:6379/0 download_object create_sip submit_sip confirm_sip
     depends_on:
       - web
+      - pas-mock
     volumes:
       - .:/app
       - passari_data:/data
+      - pas_mock_priv:/pas-keys:ro
     environment:
       DATABASE_URL: postgresql://passari:passari@db/passari
       REDIS_URL: redis://redis:6379/0
+      PASSARI_PAS_SFTP_HOST: pas-mock
+      PASSARI_PAS_SFTP_USERNAME: pas
+      PASSARI_PAS_SFTP_PRIVATE_KEY: /pas-keys/id_rsa
+      PASSARI_PAS_SFTP_HOME_PATH: /
+      # Local mock MuseumPlus by default; set these in .env to use a real one
+      PASSARI_MUSEUMPLUS_API_URL: ${PASSARI_MUSEUMPLUS_API_URL:-http://museumplus-mock:8080/ria-ws/application}
+      PASSARI_MUSEUMPLUS_USERNAME: ${PASSARI_MUSEUMPLUS_USERNAME:-mock}
+      PASSARI_MUSEUMPLUS_PASSWORD: ${PASSARI_MUSEUMPLUS_PASSWORD:-mock}
     env_file:
       - .env.defaults
       - .env
+
+  # Local stand-in for MuseumPlus, see mock-museumplus/README.md
+  museumplus-mock:
+    image: python:3.12-slim
+    command: python /mock/server.py
+    volumes:
+      - ./mock-museumplus:/mock:ro
+    environment:
+      MOCK_DATA_DIR: /mock/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8080/ria-ws/application/session')"]
+      interval: 2s
+      retries: 15
+
+  # Generates a throwaway SSH key pair once; the private key is only
+  # visible to web/worker, the public key only to the SFTP server.
+  pas-mock-init:
+    image: alpine:3.20
+    command: >
+      sh -c "[ -f /priv/id_rsa ] ||
+      (apk add --no-cache openssh-keygen &&
+      ssh-keygen -q -t rsa -b 2048 -m PEM -N '' -f /priv/id_rsa &&
+      mv /priv/id_rsa.pub /pub/ &&
+      chown 1000:1000 /priv/id_rsa && chmod 600 /priv/id_rsa)"
+    volumes:
+      - pas_mock_priv:/priv
+      - pas_mock_pub:/pub
+
+  # Local SFTP server standing in for the PAS service, see mock-pas/README.md
+  pas-mock:
+    build: ./mock-pas
+    depends_on:
+      pas-mock-init:
+        condition: service_completed_successfully
+    volumes:
+      - pas_mock_pub:/pub:ro
+      - pas_mock_data:/home/pas
 
   db:
     image: postgres:15
@@ -69,3 +129,6 @@ volumes:
   passari_data:
   postgres_data:
   redis_data:
+  pas_mock_priv:
+  pas_mock_pub:
+  pas_mock_data:

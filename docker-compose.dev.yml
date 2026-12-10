@@ -1,0 +1,71 @@
+services:
+  web:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      redis:
+        condition: service_started
+      db:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - passari_data:/data
+    ports:
+      - "127.0.0.1:${WEB_PORT:-5001}:5000"
+    environment:
+      DATABASE_URL: postgresql://passari:passari@db/passari
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env.defaults
+      - .env
+
+  worker:
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: rq worker -u redis://redis:6379/0 download_object create_sip submit_sip confirm_sip
+    depends_on:
+      - web
+    volumes:
+      - .:/app
+      - passari_data:/data
+    environment:
+      DATABASE_URL: postgresql://passari:passari@db/passari
+      REDIS_URL: redis://redis:6379/0
+    env_file:
+      - .env.defaults
+      - .env
+
+  db:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: passari
+      POSTGRES_PASSWORD: passari
+      POSTGRES_DB: passari
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: "pg_isready -U passari"
+      interval: 1s
+      retries: 15
+
+  redis:
+    image: redis:7
+    volumes:
+      - redis_data:/data
+
+  # Redis Commander (Web Interface for Redis)
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    environment:
+      REDIS_HOSTS: "local:redis:6379"
+    ports:
+      - "127.0.0.1:8081:8081"
+
+volumes:
+  passari_data:
+  postgres_data:
+  redis_data:

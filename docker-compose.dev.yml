@@ -140,6 +140,7 @@ services:
     stdin_open: true
     environment:
       ANSIBLE_HOST_KEY_CHECKING: "False"
+      TERM: xterm-256color
 
   # Ansible control node shell for passari-ansible-production
   ansible-production:
@@ -156,6 +157,7 @@ services:
     stdin_open: true
     environment:
       ANSIBLE_HOST_KEY_CHECKING: "False"
+      TERM: xterm-256color
 
 volumes:
   ansible_tmp:

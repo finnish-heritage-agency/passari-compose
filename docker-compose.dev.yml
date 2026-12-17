@@ -125,7 +125,41 @@ services:
     ports:
       - "127.0.0.1:8081:8081"
 
+  # Ansible control node shell for passari-ansible
+  ansible:
+    profiles: ["ansible"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ansible
+    volumes:
+      - ../passari-ansible:/workspace
+      - ~/.ssh:/root/.ssh:ro
+      - ansible_tmp:/tmp
+    working_dir: /workspace
+    tty: true
+    stdin_open: true
+    environment:
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+
+  # Ansible control node shell for passari-ansible-production
+  ansible-production:
+    profiles: ["ansible"]
+    build:
+      context: .
+      dockerfile: Dockerfile.ansible
+    volumes:
+      - ../passari-ansible-production:/workspace
+      - ~/.ssh:/root/.ssh:ro
+      - ansible-production_tmp:/tmp
+    working_dir: /workspace
+    tty: true
+    stdin_open: true
+    environment:
+      ANSIBLE_HOST_KEY_CHECKING: "False"
+
 volumes:
+  ansible_tmp:
+  ansible-production_tmp:
   passari_data:
   postgres_data:
   redis_data:

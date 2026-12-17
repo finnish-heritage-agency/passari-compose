@@ -1,0 +1,21 @@
+# Control node for passari-ansible / passari-ansible-production.
+# Versions match requirements.txt in those repos (ansible 10.7.0 / ansible-core 2.17.7),
+# which already bundles community.general, community.postgresql and ansible.posix.
+FROM python:3.12-slim
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        openssh-client \
+        rsync \
+        sshpass \
+        git \
+        bash \
+        nano \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /root/.ssh
+
+RUN pip install --no-cache-dir ansible==10.7.0
+
+ENV ANSIBLE_FORCE_COLOR=1
+
+CMD ["bash"]
